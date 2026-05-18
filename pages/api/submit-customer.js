@@ -14,23 +14,23 @@ const twilioClient = twilio(
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end()
 
-  const { electricianId, customerFirstName, customerLastName, customerPhone } = req.body
+  const { code, customerFirstName, customerLastName, customerPhone } = req.body
 
-  if (!electricianId || !customerFirstName || !customerPhone) {
+  if (!code || !customerFirstName || !customerPhone) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
 
   const { data: electrician, error: fetchError } = await supabase
     .from('electricians')
     .select('*')
-    .eq('id', electricianId)
+    .eq('short_code', code)
     .single()
 
   if (fetchError || !electrician) {
     return res.status(404).json({ error: 'Electrician not found' })
   }
 
-  const message = `Hi ${customerFirstName}! Thanks for choosing ${electrician.business}. Would you mind leaving us a quick Google review? It really helps small businesses like ours. Here's the link: ${electrician.google_link}`
+  const message = `Hi ${customerFirstName}! Thanks for choosing ${electrician.business}. Would you mind leaving us a quick Google review? It really helps small businesses like ours: ${electrician.google_link}`
 
   try {
     await twilioClient.messages.create({
@@ -40,7 +40,7 @@ export default async function handler(req, res) {
     })
 
     await supabase.from('review_requests').insert([{
-      electrician_id: electricianId,
+      electrician_id: electrician.id,
       customer_first_name: customerFirstName,
       customer_last_name: customerLastName || '',
       customer_phone: customerPhone,
